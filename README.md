@@ -1,2 +1,2 @@
-# muonic-gecko
-Gecko runtime build for Muonic.js
+# Newt-Runtime
+Gecko runtime build for Newt.js
