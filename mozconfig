@@ -8,5 +8,4 @@ ac_add_options --disable-necko-wifi
 ac_add_options --enable-linker=lld
 
 mk_add_options MOZ_MAKE_FLAGS="-j3"
-mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-muonic
-
+mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-newt
