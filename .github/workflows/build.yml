@@ -1,15 +1,15 @@
-name: Build Muonic Gecko Runtime
+name: Build Newt Gecko Runtime
 
 on:
   workflow_dispatch:
     inputs:
       force_build:
-        description: 'Force compilation even if the Release already exists'
+        description: "Force compilation even if the release already exists"
         required: false
         type: boolean
         default: false
   schedule:
-    - cron: '0 3 * * 0'
+    - cron: "0 3 * * 0"
 
 permissions:
   contents: write
@@ -29,27 +29,26 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Check for latest Stable Firefox
+      - name: Check for latest stable Firefox
         id: check_stable
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           STABLE_VERSION=$(curl -s https://product-details.mozilla.org/1.0/firefox_versions.json | jq -r '.LATEST_FIREFOX_VERSION')
           echo "Current stable version: $STABLE_VERSION"
-          
           GECKO_TAG="FIREFOX_$(echo $STABLE_VERSION | tr '.' '_')_RELEASE"
-          echo "Corresponding Gecko Tag: $GECKO_TAG"
+          echo "Corresponding Gecko tag: $GECKO_TAG"
           echo "gecko_tag=$GECKO_TAG" >> $GITHUB_OUTPUT
           echo "version=$STABLE_VERSION" >> $GITHUB_OUTPUT
-          
+
           if [ "${{ github.event.inputs.force_build }}" == "true" ]; then
-            echo "force_build enabled. Skipping release check."
+            echo "Force build enabled. Skipping release check."
             echo "skip_build=false" >> $GITHUB_OUTPUT
           elif gh release view "v${STABLE_VERSION}-gecko" > /dev/null 2>&1; then
             echo "Release v${STABLE_VERSION}-gecko already exists. Skipping build."
             echo "skip_build=true" >> $GITHUB_OUTPUT
           else
-            echo "New version detected! Starting build..."
+            echo "New version detected. Starting build."
             echo "skip_build=false" >> $GITHUB_OUTPUT
           fi
 
@@ -86,14 +85,13 @@ jobs:
           cp mozconfig src/mozconfig
           echo 'ac_add_options --with-ccache=/usr/local/bin/sccache' >> src/mozconfig
 
-      - name: Install Mozilla toolchain (Bootstrap)
+      - name: Install Mozilla toolchain
         if: steps.check_stable.outputs.skip_build == 'false'
         working-directory: src
         run: |
           ./mach --no-interactive bootstrap --application-choice=browser
 
-      # 🔥 MODIFICADO: Build + Package
-      - name: Build and Package Gecko runtime
+      - name: Build and package Gecko runtime
         if: steps.check_stable.outputs.skip_build == 'false'
         working-directory: src
         env:
@@ -103,31 +101,22 @@ jobs:
           ./mach package
           sccache --show-stats
 
-      # 🔥 MODIFICADO: Empaquetado extrayendo el .tar.xz oficial
-      - name: Package Gecko SDK & Runtime safely
+      - name: Package Gecko SDK and runtime
         if: steps.check_stable.outputs.skip_build == 'false'
-        working-directory: src/obj-muonic
+        working-directory: src/obj-newt
         run: |
           mkdir -p /tmp/pkg/bin /tmp/pkg/include /tmp/pkg/lib
-          
-          # Extraer el paquete oficial generado por ./mach package (incluye omni.ja y dependentlibs.list)
           tar -xf dist/firefox-*.tar.* -C /tmp/pkg/bin --strip-components=1
-          
-          # Copiar cabeceras resolviendo enlaces simbólicos
           cp -rL dist/include/* /tmp/pkg/include/ 2>/dev/null || true
-          
-          # Copiar libmozglue.a por si se requiere enlazar nativamente en el futuro
           find . -name "libmozglue.a" -exec cp {} /tmp/pkg/lib/ \; 2>/dev/null || true
-          
-          # Crear el tarball final
-          tar -czf ${{ github.workspace }}/muonic-gecko-linux-x64.tar.gz \
-            --transform 's,^pkg,muonic-gecko-linux-x64,' -C /tmp pkg
+          tar -czf ${{ github.workspace }}/newt-gecko-linux-x64.tar.gz \
+            --transform 's,^pkg,newt-gecko-linux-x64,' -C /tmp pkg
 
-      - name: Publish Release
+      - name: Publish release
         if: steps.check_stable.outputs.skip_build == 'false'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.check_stable.outputs.version }}-gecko
-          name: Muonic Gecko Runtime v${{ steps.check_stable.outputs.version }} (Linux x64)
-          files: muonic-gecko-linux-x64.tar.gz
+          name: Newt Gecko Runtime v${{ steps.check_stable.outputs.version }} (Linux x64)
+          files: newt-gecko-linux-x64.tar.gz
           overwrite_files: true
