@@ -112,9 +112,19 @@ jobs:
           tar -czf ${{ github.workspace }}/newt-gecko-linux-x64.tar.gz \
             --transform 's,^pkg,newt-gecko-linux-x64,' -C /tmp pkg
 
+      - name: Generate Happy-Builder Token
+        if: steps.check_stable.outputs.skip_build == 'false'
+        id: builder-token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+
       - name: Publish release
         if: steps.check_stable.outputs.skip_build == 'false'
         uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ steps.builder-token.outputs.token }}
         with:
           tag_name: v${{ steps.check_stable.outputs.version }}-gecko
           name: Newt Gecko Runtime v${{ steps.check_stable.outputs.version }} (Linux x64)
