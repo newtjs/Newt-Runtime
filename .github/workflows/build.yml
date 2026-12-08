@@ -24,6 +24,7 @@ jobs:
       SCCACHE_IDLE_TIMEOUT: "0"
       CARGO_INCREMENTAL: "0"
       SCCACHE_VERSION: "v0.21.0"
+      NODE_VERSION: "v24.22.1"
 
     steps:
       - name: Checkout repository
@@ -101,6 +102,17 @@ jobs:
           ./mach package
           sccache --show-stats
 
+      - name: Download Node.js LTS
+        if: steps.check_stable.outputs.skip_build == 'false'
+        run: |
+          curl -fsSL -o node.tar.xz \
+            "https://nodejs.org/dist/${NODE_VERSION}/node-${NODE_VERSION}-linux-x64.tar.xz"
+          curl -fsSL -o SHASUMS256.txt \
+            "https://nodejs.org/dist/${NODE_VERSION}/SHASUMS256.txt"
+          grep "node-${NODE_VERSION}-linux-x64.tar.xz" SHASUMS256.txt | sha256sum -c -
+          mkdir -p /tmp/node-dist
+          tar -xf node.tar.xz -C /tmp/node-dist --strip-components=1
+
       - name: Package Gecko SDK and runtime
         if: steps.check_stable.outputs.skip_build == 'false'
         working-directory: src/obj-newt
@@ -109,8 +121,10 @@ jobs:
           tar -xf dist/firefox-*.tar.* -C /tmp/pkg/bin --strip-components=1
           cp -rL dist/include/* /tmp/pkg/include/ 2>/dev/null || true
           find . -name "libmozglue.a" -exec cp {} /tmp/pkg/lib/ \; 2>/dev/null || true
-          tar -czf ${{ github.workspace }}/newt-gecko-linux-x64.tar.gz \
-            --transform 's,^pkg,newt-gecko-linux-x64,' -C /tmp pkg
+          cp /tmp/node-dist/bin/node /tmp/pkg/bin/node
+          chmod +x /tmp/pkg/bin/node
+          tar -czf ${{ github.workspace }}/newt-runtime-linux-x64.tar.gz \
+            --transform 's,^pkg,newt-runtime-linux-x64,' -C /tmp pkg
 
       - name: Generate Happy-Builder Token
         if: steps.check_stable.outputs.skip_build == 'false'
@@ -127,5 +141,5 @@ jobs:
           token: ${{ steps.builder-token.outputs.token }}
           tag_name: v${{ steps.check_stable.outputs.version }}-gecko
           name: Newt Gecko Runtime v${{ steps.check_stable.outputs.version }} (Linux x64)
-          files: newt-gecko-linux-x64.tar.gz
+          files: newt-runtime-linux-x64.tar.gz
           overwrite_files: true
