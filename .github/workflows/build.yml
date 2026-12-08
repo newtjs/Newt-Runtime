@@ -123,9 +123,8 @@ jobs:
       - name: Publish release
         if: steps.check_stable.outputs.skip_build == 'false'
         uses: softprops/action-gh-release@v2
-        env:
-          GITHUB_TOKEN: ${{ steps.builder-token.outputs.token }}
         with:
+          token: ${{ steps.builder-token.outputs.token }}
           tag_name: v${{ steps.check_stable.outputs.version }}-gecko
           name: Newt Gecko Runtime v${{ steps.check_stable.outputs.version }} (Linux x64)
           files: newt-gecko-linux-x64.tar.gz
